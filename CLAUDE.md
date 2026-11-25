@@ -59,7 +59,15 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
 - **Two σ conditions** (the key control):
   1. **absolute**: per-parameter std σ_abs, as in the paper (§2 used 0.005, RandOpt used {1,2,3}e-3).
   2. **relative**: per-tensor std = σ_rel × RMS(θ_tensor) computed at that checkpoint.
-- **σ calibration (do before the sweep):** at the final checkpoint, try a few σ values with ~20 seeds and choose ones where the median perturbed accuracy is within a few points of base. Pick σ_abs, then set σ_rel so the *final* checkpoint's average relative noise matches. Write down the chosen values and the reasoning.
+- **σ calibration: PRE-REGISTERED 2026-11-24, before any calibration run** (`calibrate.py`):
+  - Setting: `pythia-410m-deduped` step143000, absolute mode, **split A only (never touch B)**, primary score (char-normalized). 20 calibration seeds **10000–10019**, disjoint from sweep seeds (0…N−1), so the sweep population is never used for selection.
+  - Units: mean relative noise r(σ_abs) = Σ_t n_t·(σ_abs / RMS_t) / Σ_t n_t over all perturbed tensors t (n_t = element count, RMS_t at step143000). Measured: Σ_t n_t/RMS_t / Σ_t n_t = 41.47, so r = 41.47·σ_abs. (For reference, σ_abs / param-weighted-mean RMS = 36.0·σ_abs.)
+  - Grid: r ∈ {0.5, 1, 2, 3.5, 5}% → σ_abs ≈ {1.21e-4, 2.41e-4, 4.82e-4, 8.44e-4, 1.21e-3}.
+  - Statistic: for each σ and task, med_t = median over the 20 seeds of (acc_A(seed) − base_A) in points. avg = mean of med_t over the 3 tasks.
+  - **Eligible σ:** −5 ≤ avg ≤ −1, AND for every task, base_A + med_t > chance_t + 1 binomial SE at chance with n=200 (i.e. > 28.06% for ARC-E/SciQ, > 53.54% for PIQA).
+  - **Choice:** one σ_abs shared across tasks. If several are eligible, take the one with avg closest to −3. If none: (a) if every grid value has avg > −1, extend upward ×2 (r = 10%, 20%, …), stopping at σ_abs = 0.005 (the paper's density σ); (b) if avg jumps from > −1 to < −5 between adjacent values, insert their geometric mean. At most 2 extra σ values; if still none, stop and report.
+  - **σ_rel** = r(σ_abs) = σ_abs · Σ_t n_t/RMS_t(143000) / Σ_t n_t, i.e. per-tensor std σ_rel·RMS_t gives the same parameter-count-weighted mean relative noise at step143000 as σ_abs.
+  - Report per-σ histograms of (acc_A − base_A) per task and the number of seeds beating base on A (descriptive only, never used for selection beyond the rule above).
 - Default: perturb all parameters. Log this choice. Optional ablation: exclude LayerNorm and bias parameters.
 
 ### Metrics (per model × checkpoint × task × σ condition)
