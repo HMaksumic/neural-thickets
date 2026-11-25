@@ -1,0 +1,39 @@
+{
+  "model": "EleutherAI/pythia-410m-deduped",
+  "steps": [
+    1000,
+    4000,
+    16000,
+    32000,
+    64000,
+    143000
+  ],
+  "device": "mps",
+  "max_batch_tokens": 8192,
+  "out": "results/base_check",
+  "primary_score": "char",
+  "sample_seed": 0,
+  "n_split_a": 200,
+  "datasets": {
+    "arc_easy": {
+      "path": "allenai/ai2_arc",
+      "name": "ARC-Easy",
+      "split": "test",
+      "revision": "210d026faf9955653af8916fad021475a3f00453"
+    },
+    "piqa": {
+      "path": "baber/piqa",
+      "name": null,
+      "split": "validation",
+      "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1"
+    },
+    "sciq": {
+      "path": "allenai/sciq",
+      "name": null,
+      "split": "test",
+      "revision": "2c94ad3e1aafab77146f384e23536f97a4849815"
+    }
+  },
+  "dtype": "float32",
+  "torch": "2.15.0"
+}

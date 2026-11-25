@@ -64,8 +64,9 @@ def main():
                     rows.append(dict(model=args.model, step=step, task=t, sigma_mode="none", sigma=0.0,
                                      seed=-1, split=split, acc=float(c[sl].mean()), n=int(c[sl].size),
                                      score_type=st, timestamp=ts))
-            print(f"step{step:>6} {t:9s} char A/B {100*rows[-4]['acc']:.1f}/{100*rows[-3]['acc']:.1f}  "
-                  f"sum A/B {100*rows[-2]['acc']:.1f}/{100*rows[-1]['acc']:.1f}  ({r['seconds']:.1f}s)", flush=True)
+            acc = {(x["score_type"], x["split"]): 100 * x["acc"] for x in rows if x["task"] == t}
+            print(f"step{step:>6} {t:9s} char A/B {acc['char', 'A']:.1f}/{acc['char', 'B']:.1f}  "
+                  f"sum A/B {acc['sum', 'A']:.1f}/{acc['sum', 'B']:.1f}  ({r['seconds']:.1f}s)", flush=True)
         df = pd.DataFrame(rows)
         f = out / "runs.csv"
         df.to_csv(f, mode="a", header=not f.exists(), index=False)   # append after every checkpoint
