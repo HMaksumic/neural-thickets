@@ -89,8 +89,10 @@ def plot_hist(df, base, stats, path):
             ax.hist(g, bins=bins, color=BLUE, edgecolor=SURF, linewidth=1.5)
             ax.axvline(0, color=INK2, linewidth=1)
             ax.axvline(r[f"med_{t}"], color=INK, linewidth=1.5, linestyle=(0, (3, 2)))
-            ax.text(0.02, 0.92, f"median {r[f'med_{t}']:+.1f}   >base {r[f'n_gt_base_{t}']}/{r[f'n_seeds_{t}']}",
-                    transform=ax.transAxes, fontsize=8, color=INK2, va="top")
+            ax.text(0.02, 0.95, f"median {r[f'med_{t}']:+.2f}  >base {r[f'n_gt_base_{t}']}/{r[f'n_seeds_{t}']}",
+                    transform=ax.transAxes, fontsize=8, color=INK2, va="top", zorder=5,
+                    bbox=dict(facecolor=SURF, edgecolor="none", pad=1.5, alpha=0.9))
+            ax.set_ylim(0, ax.get_ylim()[1] * 1.25)            # headroom for the label
             ax.grid(axis="y", color=GRID, linewidth=0.6); ax.set_axisbelow(True)
             for sp in ("top", "right"): ax.spines[sp].set_visible(False)
             for sp in ("left", "bottom"): ax.spines[sp].set_color(GRID)

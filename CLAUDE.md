@@ -68,6 +68,7 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
   - **Choice:** one σ_abs shared across tasks. If several are eligible, take the one with avg closest to −3. If none: (a) if every grid value has avg > −1, extend upward ×2 (r = 10%, 20%, …), stopping at σ_abs = 0.005 (the paper's density σ); (b) if avg jumps from > −1 to < −5 between adjacent values, insert their geometric mean. At most 2 extra σ values; if still none, stop and report.
   - **σ_rel** = r(σ_abs) = σ_abs · Σ_t n_t/RMS_t(143000) / Σ_t n_t, i.e. per-tensor std σ_rel·RMS_t gives the same parameter-count-weighted mean relative noise at step143000 as σ_abs.
   - Report per-σ histograms of (acc_A − base_A) per task and the number of seeds beating base on A (descriptive only, never used for selection beyond the rule above).
+  - **Outcome (2026-11-25, `results/calibration/20261125-112633/`, MPS fp32):** base A = 45.0 / 65.0 / 74.0 (ARC-E / PIQA / SciQ). avg of median gains by r: 0.5% −0.33, 1% −0.25, 2% −0.50, 3.5% −1.67 (eligible), 5% −2.00 (eligible). Rule picks the eligible σ closest to −3 → **σ_abs = 1.2056e-3 (r = 5%), σ_rel = 0.05**. No extension was triggered. Note: this is the top of the grid, and per-task medians at r=5% diverge (ARC −3.25, PIQA +1.25, SciQ −4.00).
 - Default: perturb all parameters. Log this choice. Optional ablation: exclude LayerNorm and bias parameters.
 
 ### Metrics (per model × checkpoint × task × σ condition)

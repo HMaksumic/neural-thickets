@@ -1,7 +1,7 @@
 # Pilot launch on a Prime Intellect pod (Prime Compute → on-demand pod, one 24 GB+ GPU)
 
 Pilot: pythia-410m-deduped, checkpoints {16000, 143000}, both σ modes, seeds 0–49, A+B.
-σ values come from `results/calibration/<stamp>/summary.json` (pre-registered rule, CLAUDE.md §3).
+σ values from `results/calibration/20261125-112633/summary.json` (pre-registered rule, CLAUDE.md §3): σ_abs = 1.2056e-3 (r = 5%), σ_rel = 0.05.
 
 ```bash
 # 0) LOCAL: from the pod page, note the SSH user@host and port.
@@ -18,7 +18,7 @@ cd ~/thickets && bash pod/setup.sh 16000 143000      # venv, pinned deps, prefet
 # 3) POD (same tmux window): launch the pilot
 source .venv/bin/activate && export HF_HOME=$(grep -o 'HF_HOME=.*' ~/.bashrc | tail -1 | cut -d= -f2)
 python sweep.py --model EleutherAI/pythia-410m-deduped --steps 16000 143000 \
-  --modes absolute relative --sigma-abs <S_ABS> --sigma-rel <S_REL> \
+  --modes absolute relative --sigma-abs 0.0012055571 --sigma-rel 0.05 \
   --seed-start 0 --n-seeds 50 --device cuda --dtype float16 \
   --max-batch-tokens 32768 --shared-batch-tokens 8192 \
   --out results/pilot_410m
