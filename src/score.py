@@ -24,12 +24,14 @@ SCORE_TYPES = ("sum", "char")
 
 
 def load_model(name: str, revision: str, device: str = "cpu", dtype=torch.float32,
-               attn_implementation: str = "eager"):
+               attn_implementation: str = "sdpa"):
     """Load a causal LM + tokenizer.
 
-    Default attention is "eager": with SDPA, padded batches differ from unpadded
-    ones by up to ~6e-3 nats on pythia-70m (logits reach ~1.6e3, and SDPA picks a
-    different kernel when a mask/length changes). Eager is exactly batch-invariant.
+    Numerics note: a right-padded row's scores differ from scoring it alone by
+    ~1e-3 nats on pythia-70m (logits reach ~1.6e3). Pad content has no effect
+    (mask is correct); the drift is fp reduction order over the padded length,
+    under both eager and SDPA. Batch composition is deterministic (stable length
+    sort), so every seed/checkpoint sees identical numerics for the same item.
     """
     from transformers import AutoModelForCausalLM, AutoTokenizer
     tok = AutoTokenizer.from_pretrained(name, revision=revision)
