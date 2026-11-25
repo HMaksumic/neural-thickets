@@ -114,8 +114,9 @@ def seq_logprobs(model, enc: EncodedTask, max_batch_tokens: int = 16384, pad_id:
         h = trunk(input_ids=ids.to(device), attention_mask=mask.to(device)).last_hidden_state
         logits = head(h[rows, pos]).float()
         lp = torch.log_softmax(logits, dim=-1).gather(1, tgt[:, None]).squeeze(1)
-        sums = torch.zeros(B, dtype=torch.float64, device=device).index_add_(0, seg, lp.double())
-        out[batch] = sums.cpu().numpy()
+        # per-sequence sum in float64 on CPU (MPS has no float64)
+        sums = torch.zeros(B, dtype=torch.float64).index_add_(0, seg.cpu(), lp.cpu().double())
+        out[batch] = sums.numpy()
     return out
 
 

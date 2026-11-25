@@ -1,0 +1,36 @@
+{
+  "model": "EleutherAI/pythia-70m-deduped",
+  "step": 143000,
+  "sigma": 0.002,
+  "sigma_mode": "absolute",
+  "n_seeds": 5,
+  "device": "cpu",
+  "max_batch_tokens": 16384,
+  "out": "results/smoke",
+  "sample_seed": 0,
+  "datasets": {
+    "arc_easy": {
+      "path": "allenai/ai2_arc",
+      "name": "ARC-Easy",
+      "split": "test",
+      "revision": "210d026faf9955653af8916fad021475a3f00453"
+    },
+    "piqa": {
+      "path": "baber/piqa",
+      "name": null,
+      "split": "validation",
+      "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1"
+    },
+    "sciq": {
+      "path": "allenai/sciq",
+      "name": null,
+      "split": "test",
+      "revision": "2c94ad3e1aafab77146f384e23536f97a4849815"
+    }
+  },
+  "perturbed": "all parameters",
+  "n_perturbed_params": 70426624,
+  "torch": "2.15.0",
+  "threads": 8,
+  "mean_relative_noise": 0.04616017362865837
+}
