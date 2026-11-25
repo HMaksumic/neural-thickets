@@ -1,7 +1,11 @@
-torch
-transformers
-datasets
-numpy
-pandas
-matplotlib
-pytest
+# Pinned to the versions the pipeline was developed and tested with (2026-11-24).
+torch==2.15.0
+transformers==5.24.1
+datasets==5.2.0
+huggingface_hub==2.4.0
+tokenizers==0.23.3
+safetensors==0.8.0
+numpy==2.4.6
+pandas==3.1.1
+matplotlib==3.11.2
+pytest==9.2.0

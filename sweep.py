@@ -44,7 +44,8 @@ from src.score import PRIMARY_SCORE, evaluate
 DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32}
 # config keys that must match to resume into an existing output dir
 RUN_KEYS = ("model", "steps", "tasks", "modes", "sigma_abs", "sigma_rel", "dtype", "primary_score",
-            "sample_seed", "shared_context_tasks", "perturbed")
+            "sample_seed", "shared_context_tasks", "perturbed",
+            "max_batch_tokens", "shared_batch_tokens")   # batch composition affects fp numerics
 
 
 def parse():
@@ -60,6 +61,7 @@ def parse():
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dtype", default="float16", choices=DTYPES)
     ap.add_argument("--max-batch-tokens", type=int, default=32768)
+    ap.add_argument("--shared-batch-tokens", type=int, default=8192)
     ap.add_argument("--out", required=True)
     ap.add_argument("--skip-checks", action="store_true")
     return ap.parse_args()
@@ -81,6 +83,7 @@ def main():
                shared_context_tasks=[t for t in SHARED_CONTEXT_TASKS if t in args.tasks],
                perturbed="all parameters", noise="CPU fp32 torch.Generator(seed*100003+param_idx)",
                datasets=DATASET_SPECS, device=args.device, max_batch_tokens=args.max_batch_tokens,
+               shared_batch_tokens=args.shared_batch_tokens,
                torch=torch.__version__, python=platform.python_version(),
                gpu=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None)
     import transformers, datasets
@@ -108,7 +111,8 @@ def main():
             f"rel={bank[st].mean_relative_noise('relative', args.sigma_rel):.4f}")
 
     def evaluate_all():
-        return eval_tasks(model, encs, args.max_batch_tokens, shared_tasks=shared)
+        return eval_tasks(model, encs, args.max_batch_tokens, shared_tasks=shared,
+                          shared_batch_tokens=args.shared_batch_tokens)
 
     csv = out / "runs.csv"
     done = pd.read_csv(csv) if csv.exists() else pd.DataFrame(columns=["seed", "step"])
@@ -170,15 +174,15 @@ def self_checks(model, params, bank, specs, encs, args, shared, log, path) -> di
     st = args.steps[-1]; out = {"step": st}
     sub = encs
     set_weights(params, bank[st])
-    base = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared)
+    base = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens)
     noise = generate_noise(123456, specs, device=args.device)
     set_weights(params, bank[st], noise, bank[st].scales("absolute", 0.0))
-    zero = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared)
+    zero = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens)
     out["sigma0_identical"] = all(np.array_equal(base[t]["scores"][k], zero[t]["scores"][k]) for t in base for k in base[t]["scores"])
     runs = []
     for _ in range(2):
         set_weights(params, bank[st], noise, bank[st].scales("absolute", args.sigma_abs))
-        runs.append(eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared))
+        runs.append(eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens))
     out["seed_rerun_identical"] = all(np.array_equal(runs[0][t]["scores"][k], runs[1][t]["scores"][k]) for t in base for k in base[t]["scores"])
     set_weights(params, bank[st])
     for t in shared:
@@ -190,6 +194,10 @@ def self_checks(model, params, bank, specs, encs, args, shared, log, path) -> di
                 "pred_agree": float((u["pred"][k] == base[t]["pred"][k]).mean()),
                 "acc_uncached": float(u["acc"][k]), "acc_shared": float(base[t]["acc"][k])} for k in u["scores"]}
     log(f"self-checks: {json.dumps(out)}")
+    for t in shared:
+        for k, v in out[f"shared_vs_uncached_{t}"].items():
+            if v["pred_agree"] < 0.99 or abs(v["acc_shared"] - v["acc_uncached"]) > 0.01:
+                log(f"WARNING: shared-context vs uncached disagree on {t}/{k} in {args.dtype}: {v}")
     path.write_text(json.dumps(out, indent=2))
     if not (out["sigma0_identical"] and out["seed_rerun_identical"]):
         sys.exit("self-check FAILED (sigma=0 or seed re-run not identical); see checks.json")

@@ -113,6 +113,7 @@ def main():
     ap.add_argument("--n-seeds", type=int, default=20)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--max-batch-tokens", type=int, default=8192)
+    ap.add_argument("--shared-batch-tokens", type=int, default=2048)
     ap.add_argument("--out", default="results/calibration")
     args = ap.parse_args()
 
@@ -132,7 +133,7 @@ def main():
     print(f"rel-noise factor {factor:.3f}; sigma_abs grid {[f'{s:.3e}' for s in grid]}", flush=True)
 
     encs = encode_tasks(tok, splits=("A",))
-    res = eval_tasks(model, encs, args.max_batch_tokens)
+    res = eval_tasks(model, encs, args.max_batch_tokens, shared_batch_tokens=args.shared_batch_tokens)
     append_rows(csv, result_rows(args.model, args.step, "none", 0.0, -1, res, encs))
     base = {t: res[t]["acc"][PRIMARY_SCORE] for t in TASKS}
     print("base A (char):", {t: round(100 * v, 1) for t, v in base.items()}, flush=True)
@@ -145,7 +146,7 @@ def main():
             rows = []
             for s in sigmas:
                 set_weights(params, ckpt, noise, ckpt.scales("absolute", s))
-                rows += result_rows(args.model, args.step, "absolute", s, seed, eval_tasks(model, encs, args.max_batch_tokens), encs)
+                rows += result_rows(args.model, args.step, "absolute", s, seed, eval_tasks(model, encs, args.max_batch_tokens, shared_batch_tokens=args.shared_batch_tokens), encs)
             set_weights(params, ckpt)
             sync(args.device)
             append_rows(csv, rows)

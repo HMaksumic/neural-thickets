@@ -36,9 +36,19 @@ def encode_tasks(tok, tasks=TASKS, splits=("A", "B")):
     return out
 
 
-def eval_tasks(model, encs, max_batch_tokens: int, shared_tasks=SHARED_CONTEXT_TASKS) -> dict:
-    return {t: evaluate(model, enc, max_batch_tokens=max_batch_tokens, shared_context=t in shared_tasks)
-            for t, (enc, _) in encs.items()}
+def eval_tasks(model, encs, max_batch_tokens: int, shared_tasks=SHARED_CONTEXT_TASKS,
+               shared_batch_tokens: int | None = None) -> dict:
+    """Shared-context tasks use their own (smaller) budget: their KV cache is repeated per choice and
+    copied on append, so peak memory per budget token is ~2C x higher than the uncached path."""
+    dev = next(model.parameters()).device
+    out = {}
+    for t, (enc, _) in encs.items():
+        sh = t in shared_tasks
+        out[t] = evaluate(model, enc, shared_context=sh,
+                          max_batch_tokens=(shared_batch_tokens or max_batch_tokens) if sh else max_batch_tokens)
+        if dev.type == "mps":
+            torch.mps.empty_cache()       # MPS caching allocator otherwise grows per distinct shape
+    return out
 
 
 def result_rows(model_name, step, sigma_mode, sigma, seed, results, encs) -> list[dict]:

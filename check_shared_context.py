@@ -8,7 +8,8 @@ Pre-declared pass criteria per (checkpoint, task, score type), all 800 items (A+
 """
 import argparse, json, time
 import numpy as np
-from src.data import TASKS, load_splits
+import torch
+from src.data import load_splits
 from src.score import encode, evaluate, load_model
 
 ap = argparse.ArgumentParser()
@@ -16,6 +17,8 @@ ap.add_argument("--model", default="EleutherAI/pythia-410m-deduped")
 ap.add_argument("--steps", type=int, nargs="+", default=[1000, 4000, 16000, 32000, 64000, 143000])
 ap.add_argument("--device", default="cpu")
 ap.add_argument("--max-batch-tokens", type=int, default=8192)
+ap.add_argument("--shared-batch-tokens", type=int, default=2048)
+ap.add_argument("--tasks", nargs="+", default=["arc_easy", "sciq"])   # tasks that use the shared path
 ap.add_argument("--out", default=None)
 args = ap.parse_args()
 
@@ -23,10 +26,11 @@ encs, rows, ok_all = None, [], True
 for step in args.steps:
     model, tok = load_model(args.model, f"step{step}", device=args.device)
     if encs is None:
-        encs = {t: encode(tok, load_splits(t)["A"] + load_splits(t)["B"]) for t in TASKS}
-    for t in TASKS:
+        encs = {t: encode(tok, load_splits(t)["A"] + load_splits(t)["B"]) for t in args.tasks}
+    for t in args.tasks:
         u = evaluate(model, encs[t], max_batch_tokens=args.max_batch_tokens)
-        s = evaluate(model, encs[t], max_batch_tokens=args.max_batch_tokens, shared_context=True)
+        s = evaluate(model, encs[t], max_batch_tokens=args.shared_batch_tokens, shared_context=True)
+        if args.device == "mps": torch.mps.empty_cache()
         for st in ("char", "sum"):
             d = float(np.abs(u["scores"][st] - s["scores"][st])[np.isfinite(u["scores"][st])].max())
             agree = float((u["pred"][st] == s["pred"][st]).mean())
