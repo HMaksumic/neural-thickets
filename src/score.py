@@ -21,6 +21,7 @@ import torch
 from .data import MCExample
 
 SCORE_TYPES = ("sum", "char")
+PRIMARY_SCORE = "char"   # frozen 2026-11-24: char-normalized is primary; "sum" is the robustness check
 
 
 def load_model(name: str, revision: str, device: str = "cpu", dtype=torch.float32,

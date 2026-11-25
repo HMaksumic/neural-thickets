@@ -43,12 +43,13 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
 
 ### Tasks (multiple choice, scored by log-likelihood; no generation)
 - ARC-Easy, PIQA, SciQ (three tasks, so spectral discordance can be computed).
-- **Verify HF dataset IDs load with the installed `datasets` version** before relying on them (candidates: `allenai/ai2_arc` config `ARC-Easy`, `allenai/sciq`. PIQA's original repo used a loading script, so look for a parquet mirror if it fails). Record the exact IDs and revisions used.
-- Prompt format: a simple zero-shot template per task (question + candidate continuation). Score each choice by the **sum of continuation-token log-probs**, and also compute a length-normalized score (per-token or per-character). Report one as primary and keep the other as a robustness check. Fix the templates before running any perturbations and never tune them on held-out data.
+- **Datasets (verified, pinned in `src/data.py`):** ARC-Easy = `allenai/ai2_arc` config `ARC-Easy`, test split, 4-choice items only (2365/2376). PIQA = `baber/piqa` (parquet mirror; original `ybisk/piqa` needs a loading script, which `datasets` ≥4 refuses), validation split (test labels hidden). SciQ = `allenai/sciq`, test split.
+- Prompt format (lm-eval-harness style, **frozen**): `Question: {q}\nAnswer:` + `" {choice}"` for ARC-Easy and PIQA. SciQ: `{support}\nQuestion: {q}\nAnswer:` + `" {choice}"` (support passage kept; choice order shuffled per item with a fixed seed). Choices never appear in the prompt; each is only scored as a continuation. Never tune templates on held-out data.
+- **Scoring (frozen 2026-11-24):** primary = **char-normalized** (sum of continuation log-probs / continuation length in characters, i.e. lm-eval `acc_norm`). Robustness check = **sum** of continuation log-probs (lm-eval `acc`). `PRIMARY_SCORE` in `src/score.py`; recorded in every run's config.
 - **Base-accuracy check first:** for every planned checkpoint, compute base accuracy on all tasks. Checkpoints at chance level are still informative (needle regime) but noisy, so note this. If 410M is near chance everywhere except the final checkpoint, consider 1B.
 
 ### Data splits
-- Per task, sample a fixed **400 examples** with a fixed seed. **Split A (selection) = 200**, matching the paper's 200-sample D_train. **Split B (held-out) = 200**.
+- Per task, sample a fixed **800 examples** with a fixed seed (`SAMPLE_SEED = 0`). **Split A (selection) = first 200**, matching the paper's 200-sample D_train. **Split B (held-out) = remaining 600**. Non-overlapping. (Resampled 2026-11-24 from 200/200; same permutation, so A is unchanged.)
 - Same examples for every checkpoint and every perturbation.
 
 ### Perturbations
@@ -67,7 +68,7 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
 - **δ(m)** on split A for m ∈ {0, +1, +2} accuracy points (absolute points, not % of base. Optionally also report the paper-style relative thresholds).
 - **Held-out survival:** among seeds with acc_A ≥ base_A + m, the fraction with acc_B ≥ base_B + m. Also report corr(acc_A − base_A, acc_B − base_B) across seeds.
 - **Chance-level caveat (important):** near chance or at a noisy base, perturbations move accuracy up or down roughly at random. Raw δ(m≈0) can then be ~50% with **no real thicket**. Also, δ uses ≥, so ties inflate δ(0). Always report the tie rate and strict-improvement δ, and treat **held-out survival and the A/B gain correlation as the primary evidence** that improvements are real. Raw δ alone is never enough to claim a thicket.
-- **Noise floor:** binomial SE at n=200 (≈ ±3.5 pts at p=0.5). Also an empirical floor: the spread of base accuracy over random 200/200 resplits of the 400 examples.
+- **Noise floor:** binomial SE at n=200 (≈ ±3.5 pts at p=0.5) for split A, n=600 (≈ ±2.0 pts) for split B. Also an empirical floor: the spread of base accuracy over random 200/600 resplits of the 800 examples.
 - **Spectral discordance D** across the 3 tasks (percentile ranks of split-A accuracy across seeds, Pearson correlations, D = 1 − mean off-diagonal correlation).
 - **Mini-RandOpt:** take the top-K seeds by split-A accuracy (K ∈ {1, 5, 10}). Majority vote over their argmax choices on split B (break ties by summed log-prob across the voters). Compare to base on split B.
 
@@ -94,6 +95,7 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
 - Pythia's learning rate decays over the run (cosine). Late checkpoints are therefore partly "cooled down", and per the Aleph Alpha blog, cooldown checkpoints can have *lower* density. Duration and LR decay are confounded in Pythia. Note this when interpreting late-training trends; don't try to fix it.
 - Batch the scoring: concatenate context + choice, pad, run one forward pass, and gather continuation-token log-probs with an attention mask. Pre-tokenize all examples once per model (the tokenizer is shared across checkpoints).
 - Use `torch.inference_mode()`. Free the old model before loading the next checkpoint (`del model; torch.cuda.empty_cache()`).
+- **Sweep loop order (decided 2026-11-24): seeds outer, checkpoints inner.** Load every checkpoint's pristine weights once (fp16, on GPU) into one model skeleton's shape. Per seed: generate that seed's noise once on CPU (fp32, per-(seed, param_idx) generator; CPU generation is kept so noise is device-independent), then for each checkpoint set `p = pristine_ckpt + scale * noise` and evaluate. Absolute σ: same scale everywhere. Relative σ: scale per tensor = σ_rel × RMS(that checkpoint's tensor). Resumable at seed granularity: a seed counts as done only when rows for all its (checkpoint, σ condition, task) are written. On restart, skip completed seeds.
 - Sanity checks before the sweep:
   - Base accuracies of the final checkpoint roughly match published Pythia numbers for the same tasks (allow for template differences).
   - σ = 0 reproduces base accuracy exactly.
@@ -107,7 +109,7 @@ thickets-pythia/
   CLAUDE.md
   docs/neural_thickets_paper.md
   src/
-    data.py        # dataset loading, fixed 400-example samples, A/B splits, prompt templates
+    data.py        # dataset loading, fixed 800-example samples, A/B (200/600) splits, prompt templates
     score.py       # batched log-likelihood MC scoring -> per-example chosen index + per-choice scores
     perturb.py     # deterministic noise, absolute/relative σ, apply/restore weights
     metrics.py     # δ(m), survival, discordance, majority vote

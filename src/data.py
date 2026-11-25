@@ -1,4 +1,4 @@
-"""Dataset loading, fixed 400-example samples, A/B splits, prompt templates.
+"""Dataset loading, fixed 800-example samples (A=200, B=600), A/B splits, prompt templates.
 
 Every task is reduced to a list of `MCExample`s: a context string, a list of
 continuation strings (each starting with a single space), and the gold index.
@@ -13,8 +13,8 @@ import numpy as np
 from datasets import load_dataset
 
 SAMPLE_SEED = 0     # data sampling seed (fixed for the whole project)
-N_PER_TASK = 400    # examples sampled per task
-N_SPLIT_A = 200     # first 200 of the sample -> split A (selection); rest -> split B (held-out)
+N_PER_TASK = 800    # examples sampled per task
+N_SPLIT_A = 200     # first 200 of the sample -> split A (selection); remaining 600 -> split B (held-out)
 
 # Exact HF dataset IDs, configs, splits and pinned commit SHAs.
 DATASET_SPECS = {
@@ -64,7 +64,8 @@ def _fmt_piqa(row, idx) -> MCExample:
 
 
 def _fmt_sciq(row, idx) -> MCExample:
-    # lm-eval places the gold answer last. Position doesn't affect per-choice
+    # Choices never appear in the prompt (context = support + question only); each
+    # is scored as a continuation. lm-eval places the gold answer last. Position doesn't affect per-choice
     # log-likelihoods, but argmax breaks exact ties toward the first index, so we
     # shuffle choice order deterministically per item to avoid a systematic bias.
     opts = [row["distractor1"], row["distractor2"], row["distractor3"], row["correct_answer"]]

@@ -18,7 +18,7 @@ import torch
 
 from src.data import CHANCE, DATASET_SPECS, SAMPLE_SEED, TASKS, load_splits
 from src.perturb import Perturber
-from src.score import encode, evaluate, load_model
+from src.score import PRIMARY_SCORE, encode, evaluate, load_model
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
     model, tok = load_model(args.model, f"step{args.step}", device=args.device)
     t_load = time.perf_counter() - t0
 
-    # Encode A+B together (400 items) per task; split accuracies by index afterwards.
+    # Encode A+B together per task; split accuracies by index afterwards.
     encs, n_a = {}, {}
     for t in TASKS:
         sp = load_splits(t)
@@ -77,7 +77,7 @@ def main():
 
     df = pd.DataFrame(rows)
     df.to_csv(csv_path, index=False)
-    cfg = dict(vars(args), sample_seed=SAMPLE_SEED, datasets=DATASET_SPECS, perturbed="all parameters",
+    cfg = dict(vars(args), primary_score=PRIMARY_SCORE, sample_seed=SAMPLE_SEED, datasets=DATASET_SPECS, perturbed="all parameters",
                n_perturbed_params=pert.n_perturbed, torch=torch.__version__, threads=torch.get_num_threads(),
                mean_relative_noise=pert.mean_relative_noise(args.sigma, args.sigma_mode))
     (out / f"config_{stamp}.json").write_text(json.dumps(cfg, indent=2, default=str))
@@ -87,7 +87,7 @@ def main():
     print(f"\nwrote {csv_path}")
     print(f"perturbed params: {pert.n_perturbed:,}   mean relative noise (sigma/RMS): {cfg['mean_relative_noise']:.4f}")
     base = df[df.seed == -1].pivot_table(index="task", columns=["score_type", "split"], values="acc")
-    print("\nBASE accuracy (n=200 per split; binomial SE ~ 2.5-3.5 pts):\n", (base * 100).round(1))
+    print(f"\nBASE accuracy (n_A={n_a[TASKS[0]]}, n_B={len(encs[TASKS[0]].gold) - n_a[TASKS[0]]}):\n", (base * 100).round(1))
     print("chance:", {t: CHANCE[t] * 100 for t in TASKS})
     p = df[df.seed >= 0].copy()
     b = df[df.seed == -1].set_index(["task", "split", "score_type"]).acc
