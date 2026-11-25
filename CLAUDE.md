@@ -1,0 +1,132 @@
+# Project: Do Neural Thickets Grow During Pretraining?
+
+MIT 6.7960 Deep Learning (Fall 2026), Homework 5 Part B mini-project, **Option 2: Empirical / Engineering track** (20 pts).
+Student: Hamza Maksumić.
+
+Paper reference (definitions, numbers, hyperparameters): @docs/neural_thickets_paper.md
+
+---
+
+## 1. Assignment constraints (from the HW5 handout)
+
+- **Track:** Option 2. Pick a problem, apply a technique from class, investigate a specific question, evaluate, reflect. Must go beyond reimplementing an existing model. Start from a question whose answer isn't already known.
+- **Time budget: ~10 hours total.** About 2–3 h choosing the direction and central claim, 5–7 h on experiments and results, 1–2 h on the writeup. If something is blowing past this, scale down rather than expand.
+- **AI use:** allowed and encouraged for code and experiments. **The writeup must NOT be written with AI.**
+- **Submission:**
+  1. A shareable Google Drive link to an **HTML file or Colab notebook** the staff can open and interact with.
+  2. A short writeup (can be a blog post) answering: **(a) Problem**: what and why it matters. **(b) Approach**: technique from class and why it should work. **(c) Results and challenges**: observations, practical problems and fixes, limitations, lessons.
+
+### Agent rules that follow from this
+- **Never draft, outline in prose, or edit the writeup text** (the problem/approach/results paragraphs or the blog post). If asked, decline briefly and offer what is allowed instead: figures, tables, numbers, sanity checks of claims against the data, or bullet lists of *results* (not prose).
+- Notebook markdown cells are fine for **technical documentation** (how to run, what a cell computes, column meanings). Keep them factual and short, and don't let them turn into the report.
+- Keep scope tight. Don't add tasks, models or analyses beyond §3 without the student agreeing.
+
+## 2. Research question
+
+**At a fixed model size, does the density of task-improving weight perturbations (the "thicket") increase over the course of pretraining? Is the change gradual or a sharp transition, and does it survive controlling for weight-norm growth?**
+
+Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–32B), but size is confounded with data and recipe. Its §11 explicitly asks *when and why* pretraining enters the thicket regime. Pythia publishes intermediate checkpoints of the same models trained on the same data in the same order, which isolates pretraining duration.
+
+### Hypotheses / possible outcomes (all are reportable)
+- H1 gradual: δ(m) rises smoothly with training step.
+- H2 transition: δ(m) is near zero, then jumps over a narrow range of steps.
+- H3 non-monotonic: δ rises, then falls as the base model saturates on the task (the paper's "plateau" regime).
+- H4 artifact: the rise under absolute σ disappears under norm-relative σ, i.e. it's driven by weight norms growing during training.
+
+## 3. Experimental design
+
+### Models and checkpoints
+- Primary: `EleutherAI/pythia-410m-deduped`. Optional second size: `pythia-160m-deduped` (cheaper) or `pythia-1b-deduped` (if compute allows).
+- Load with `revision="stepN"`. Pythia has 154 checkpoints: `step0`, log-spaced `step1 … step512`, then every 1000 steps up to `step143000` (final).
+- Default sweep: about 6 log-spaced checkpoints, e.g. `step1000, step4000, step16000, step32000, step64000, step143000`. Drop or add after the base-accuracy check (below).
+- Debug everything on `pythia-70m-deduped` first (CPU or a cheap GPU).
+
+### Tasks (multiple choice, scored by log-likelihood; no generation)
+- ARC-Easy, PIQA, SciQ (three tasks, so spectral discordance can be computed).
+- **Verify HF dataset IDs load with the installed `datasets` version** before relying on them (candidates: `allenai/ai2_arc` config `ARC-Easy`, `allenai/sciq`. PIQA's original repo used a loading script, so look for a parquet mirror if it fails). Record the exact IDs and revisions used.
+- Prompt format: a simple zero-shot template per task (question + candidate continuation). Score each choice by the **sum of continuation-token log-probs**, and also compute a length-normalized score (per-token or per-character). Report one as primary and keep the other as a robustness check. Fix the templates before running any perturbations and never tune them on held-out data.
+- **Base-accuracy check first:** for every planned checkpoint, compute base accuracy on all tasks. Checkpoints at chance level are still informative (needle regime) but noisy, so note this. If 410M is near chance everywhere except the final checkpoint, consider 1B.
+
+### Data splits
+- Per task, sample a fixed **400 examples** with a fixed seed. **Split A (selection) = 200**, matching the paper's 200-sample D_train. **Split B (held-out) = 200**.
+- Same examples for every checkpoint and every perturbation.
+
+### Perturbations
+- θ' = θ + σ · ε(seed), with ε ~ N(0, I) drawn independently per parameter tensor.
+- **Use the same N seeds at every checkpoint** (common random numbers). Parameter shapes are identical across a model's checkpoints, so the noise direction is the same and comparisons across steps are paired.
+- N ≈ 100–150 seeds per (checkpoint, σ condition). Increase only if time allows.
+- **Two σ conditions** (the key control):
+  1. **absolute**: per-parameter std σ_abs, as in the paper (§2 used 0.005, RandOpt used {1,2,3}e-3).
+  2. **relative**: per-tensor std = σ_rel × RMS(θ_tensor) computed at that checkpoint.
+- **σ calibration (do before the sweep):** at the final checkpoint, try a few σ values with ~20 seeds and choose ones where the median perturbed accuracy is within a few points of base. Pick σ_abs, then set σ_rel so the *final* checkpoint's average relative noise matches. Write down the chosen values and the reasoning.
+- Default: perturb all parameters. Log this choice. Optional ablation: exclude LayerNorm and bias parameters.
+
+### Metrics (per model × checkpoint × task × σ condition)
+- `base_acc` on A and B.
+- Per seed: acc on A and B.
+- **δ(m)** on split A for m ∈ {0, +1, +2} accuracy points (absolute points, not % of base. Optionally also report the paper-style relative thresholds).
+- **Held-out survival:** among seeds with acc_A ≥ base_A + m, the fraction with acc_B ≥ base_B + m. Also report corr(acc_A − base_A, acc_B − base_B) across seeds.
+- **Chance-level caveat (important):** near chance or at a noisy base, perturbations move accuracy up or down roughly at random. Raw δ(m≈0) can then be ~50% with **no real thicket**. Also, δ uses ≥, so ties inflate δ(0). Always report the tie rate and strict-improvement δ, and treat **held-out survival and the A/B gain correlation as the primary evidence** that improvements are real. Raw δ alone is never enough to claim a thicket.
+- **Noise floor:** binomial SE at n=200 (≈ ±3.5 pts at p=0.5). Also an empirical floor: the spread of base accuracy over random 200/200 resplits of the 400 examples.
+- **Spectral discordance D** across the 3 tasks (percentile ranks of split-A accuracy across seeds, Pearson correlations, D = 1 − mean off-diagonal correlation).
+- **Mini-RandOpt:** take the top-K seeds by split-A accuracy (K ∈ {1, 5, 10}). Majority vote over their argmax choices on split B (break ties by summed log-prob across the voters). Compare to base on split B.
+
+### Main figures (target)
+1. δ(m=0) and δ(m=+1) vs training step (log x-axis), one line per task, with absolute and relative σ side by side.
+2. Held-out survival vs step.
+3. Spectral discordance vs step.
+4. Mini-RandOpt held-out gain over base vs step.
+5. Appendix: histograms of (acc − base) per checkpoint, like the paper's Fig. 12.
+
+## 4. Compute plan
+
+- **Sweep:** a rented GPU pod on **Prime Intellect** (Prime Compute → on-demand pod; not their hosted-training product). One 24 GB+ GPU is enough for ≤1B in fp16. Disk 50–100 GB.
+- Rough budget: 2–4 GPU-hours for the full sweep. **Ask before starting any run expected to take more than ~30 minutes or that changes the planned grid.**
+- Credits are charged per minute, and **pod storage is wiped on termination**. Run inside `tmux`. Append results to CSV after every (checkpoint, σ condition). Copy `results/` off the pod (scp, or push to a git/HF repo) before terminating.
+- **Analysis and submission:** a Colab notebook (`analysis.ipynb`) that loads the CSVs and makes every figure. It must run on CPU with no GPU, so staff can rerun it.
+- Tinker isn't suitable (LoRA-only API, no direct weight access, no Pythia checkpoints).
+
+## 5. Implementation notes
+
+- Load the model in fp16 on GPU. Keep a **pristine copy of the original weights** (GPU, if memory allows, else CPU pinned). For each seed: `p.copy_(orig + scale * noise)`. **Never add and subtract noise in place in fp16/bf16** (rounding drift accumulates across seeds).
+- Generate noise deterministically: one `torch.Generator` per (seed, parameter index), e.g. seeded with `seed * 100003 + param_idx`. Generate in fp32, then cast. This keeps runs reproducible and the same noise reusable across checkpoints.
+- **Do not copy the released RandOpt perturbation code as-is.** Per Asilis et al. (2026), it resets the RNG before each tensor, so same-shaped tensors receive *identical* noise, and its subtractive bf16 restoration leaves artifacts. Our per-(seed, param_idx) generator and restore-from-copy avoid both problems. Keep it that way, and add a unit test that two same-shaped tensors get different noise.
+- Pythia's learning rate decays over the run (cosine). Late checkpoints are therefore partly "cooled down", and per the Aleph Alpha blog, cooldown checkpoints can have *lower* density. Duration and LR decay are confounded in Pythia. Note this when interpreting late-training trends; don't try to fix it.
+- Batch the scoring: concatenate context + choice, pad, run one forward pass, and gather continuation-token log-probs with an attention mask. Pre-tokenize all examples once per model (the tokenizer is shared across checkpoints).
+- Use `torch.inference_mode()`. Free the old model before loading the next checkpoint (`del model; torch.cuda.empty_cache()`).
+- Sanity checks before the sweep:
+  - Base accuracies of the final checkpoint roughly match published Pythia numbers for the same tasks (allow for template differences).
+  - σ = 0 reproduces base accuracy exactly.
+  - Re-running a seed gives identical accuracy.
+- Log timing per forward pass so the remaining sweep time can be estimated.
+
+## 6. Repo layout
+
+```
+thickets-pythia/
+  CLAUDE.md
+  docs/neural_thickets_paper.md
+  src/
+    data.py        # dataset loading, fixed 400-example samples, A/B splits, prompt templates
+    score.py       # batched log-likelihood MC scoring -> per-example chosen index + per-choice scores
+    perturb.py     # deterministic noise, absolute/relative σ, apply/restore weights
+    metrics.py     # δ(m), survival, discordance, majority vote
+  sweep.py         # CLI: --model --steps --tasks --sigma-mode --sigma --n-seeds --out
+  calibrate.py     # σ calibration at final checkpoint
+  results/         # CSVs (+ per-example predictions as .npz for majority vote)
+  analysis.ipynb   # loads results, makes all figures; CPU-only
+```
+
+### Results schema
+`results/runs.csv`, one row per evaluation:
+`model, step, task, sigma_mode, sigma, seed, split, acc, n, score_type, timestamp`
+- Base model rows: `seed = -1`, `sigma = 0`.
+- Per-example choices for each (model, step, task, sigma_mode, sigma, seed) go in `results/preds/*.npz` (needed for majority voting and resplit analyses).
+- Never overwrite existing results. Append, or write to a new file.
+
+## 7. Working conventions
+
+- Python 3.10+, `torch`, `transformers`, `datasets`, `numpy`, `pandas`, `matplotlib`. Avoid heavy extra dependencies.
+- Fix all randomness (data sampling seed, perturbation seeds) and record it in the CSV or a `config.json` saved with each run.
+- Prefer small, testable functions. Run a 70M smoke test end to end after any change to scoring or perturbation code.
+- When reporting results back, give numbers with n and noise floors. Flag any effect smaller than the noise floor as inconclusive. Don't overstate.
