@@ -1,0 +1,114 @@
+"""Shared helpers for calibrate.py and sweep.py: encoding, multi-task evaluation, result rows,
+loading a bank of checkpoints into one model skeleton."""
+from __future__ import annotations
+
+import hashlib
+import os
+import time
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+from .data import TASKS, load_splits
+from .perturb import CheckpointWeights, param_specs, perturbed_params
+from .score import encode, evaluate, load_model
+
+# Tasks scored with the shared-context (KV-cached) path. Chosen from the 410m acceptance timings
+# (results/checks/shared_context_410m_mps_fp32.json); scores agree with the uncached path within
+# fp32 tolerance there.
+SHARED_CONTEXT_TASKS = ("arc_easy", "sciq")
+
+CSV_COLUMNS = ["model", "step", "task", "sigma_mode", "sigma", "seed", "split", "acc", "n", "score_type", "timestamp"]
+
+
+def encode_tasks(tok, tasks=TASKS, splits=("A", "B")):
+    """{task: (EncodedTask over the concatenated splits, {split: slice})}"""
+    out = {}
+    for t in tasks:
+        sp = load_splits(t)
+        exs, slices, start = [], {}, 0
+        for s in splits:
+            exs += sp[s]; slices[s] = slice(start, start + len(sp[s])); start += len(sp[s])
+        out[t] = (encode(tok, exs), slices)
+    return out
+
+
+def eval_tasks(model, encs, max_batch_tokens: int, shared_tasks=SHARED_CONTEXT_TASKS) -> dict:
+    return {t: evaluate(model, enc, max_batch_tokens=max_batch_tokens, shared_context=t in shared_tasks)
+            for t, (enc, _) in encs.items()}
+
+
+def result_rows(model_name, step, sigma_mode, sigma, seed, results, encs) -> list[dict]:
+    ts = datetime.now().isoformat(timespec="seconds")
+    rows = []
+    for t, r in results.items():
+        enc, slices = encs[t]
+        for st, pred in r["pred"].items():
+            correct = pred == enc.gold
+            for split, sl in slices.items():
+                rows.append(dict(model=model_name, step=step, task=t, sigma_mode=sigma_mode, sigma=sigma, seed=seed,
+                                 split=split, acc=float(correct[sl].mean()), n=int(correct[sl].size),
+                                 score_type=st, timestamp=ts))
+    return rows
+
+
+def append_rows(path: Path, rows: list[dict]) -> None:
+    """Append and fsync, so a crash never leaves a half-written seed that looks complete."""
+    df = pd.DataFrame(rows, columns=CSV_COLUMNS)
+    new = not path.exists()
+    with open(path, "a") as f:
+        df.to_csv(f, header=new, index=False)
+        f.flush(); os.fsync(f.fileno())
+
+
+def pred_arrays(prefix: str, results: dict) -> dict:
+    """Flatten per-task predictions/scores into npz-ready arrays under '<prefix>/<task>/<key>'."""
+    out = {}
+    for t, r in results.items():
+        for st in r["pred"]:
+            out[f"{prefix}/{t}/pred_{st}"] = r["pred"][st].astype(np.int8)
+            out[f"{prefix}/{t}/scores_{st}"] = r["scores"][st].astype(np.float32)
+    return out
+
+
+def save_npz_atomic(path: Path, arrays: dict) -> None:
+    tmp = path.with_name(path.name + ".tmp.npz")
+    np.savez_compressed(tmp, **arrays)
+    os.replace(tmp, path)
+
+
+def tokenizer_fingerprint(tok) -> str:
+    v = sorted(tok.get_vocab().items())
+    return hashlib.sha256(repr(v).encode()).hexdigest()[:16]
+
+
+def load_bank(model_name: str, steps: list[int], device, dtype, log=print):
+    """Load every checkpoint once. Returns (skeleton model on device, tokenizer, specs, params,
+    {step: CheckpointWeights}). Pristine weights are stored on `device` in `dtype`."""
+    skeleton, tok, specs, bank, fp = None, None, None, {}, None
+    for step in steps:
+        t0 = time.perf_counter()
+        m, tk = load_model(model_name, f"step{step}", device="cpu", dtype=torch.float32)
+        f = tokenizer_fingerprint(tk)
+        if specs is None:
+            specs, tok, fp = param_specs(m), tk, f
+        assert f == fp, f"tokenizer differs at step{step}"
+        assert [(s.name, s.shape) for s in param_specs(m)] == [(s.name, s.shape) for s in specs], f"param layout differs at step{step}"
+        bank[step] = CheckpointWeights(m, specs, device=device, dtype=dtype)
+        if skeleton is None:
+            skeleton = m.to(device=device, dtype=dtype).eval()
+        else:
+            del m
+        log(f"loaded step{step} in {time.perf_counter() - t0:.1f}s")
+    return skeleton, tok, specs, perturbed_params(skeleton, specs), bank
+
+
+def sync(device) -> None:
+    d = torch.device(device)
+    if d.type == "cuda":
+        torch.cuda.synchronize()
+    elif d.type == "mps":
+        torch.mps.synchronize()
