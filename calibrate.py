@@ -121,7 +121,7 @@ def main():
     csv = out / "runs.csv"
     model, tok = load_model(args.model, f"step{args.step}", device=args.device)
     specs = param_specs(model); params = perturbed_params(model, specs)
-    ckpt = CheckpointWeights(model, specs)
+    ckpt = CheckpointWeights(model, specs, device="cpu")   # pristine kept in CPU RAM (frees MPS memory)
     factor = ckpt.mean_relative_noise("absolute", 1.0)          # sum n_t/RMS_t / sum n_t
     grid = [r / factor for r in args.rel_grid]
     seeds = list(range(args.seed_start, args.seed_start + args.n_seeds))
@@ -141,7 +141,7 @@ def main():
     def run(sigmas):
         for seed in seeds:
             t0 = time.perf_counter()
-            noise = generate_noise(seed, specs, device=args.device)
+            noise = generate_noise(seed, specs, device="cpu")
             tn = time.perf_counter() - t0
             rows = []
             for s in sigmas:
