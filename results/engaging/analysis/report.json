@@ -1,10 +1,16 @@
 {
-  "pilot_1b": {
+  "sweep_410m": {
     "config": {
-      "sigma_abs": 0.0035777024393827553,
-      "sigma_rel": 0.16000000000000003,
+      "sigma_abs": 0.0012049531198217625,
+      "sigma_rel": 0.05000000000000001,
       "steps": [
+        512,
+        1000,
+        2000,
+        4000,
+        8000,
         16000,
+        32000,
         143000
       ],
       "modes": [
@@ -14,14 +20,14 @@
       "dtype": "float32",
       "gpu": "NVIDIA L40S"
     },
-    "n_seeds": 50,
+    "n_seeds": 100,
     "timing": {
-      "n": 50,
-      "sec_per_seed_mean": 69.134,
-      "sec_per_seed_median": 69.2,
-      "noise_mean": 0.966,
-      "base_eval_mean": 16.25,
-      "load_s": 5.0
+      "n": 100,
+      "sec_per_seed_mean": 128.469,
+      "sec_per_seed_median": 128.45,
+      "noise_mean": 0.45899999999999996,
+      "base_eval_mean": 7.70625,
+      "load_s": 15.0
     }
   }
 }

@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 .pytest_cache/
 .claude/settings.local.json
+results/engaging/sweep_410m_s*/preds/   # duplicated in results/engaging/sweep_410m/preds (merged); originals on Engaging

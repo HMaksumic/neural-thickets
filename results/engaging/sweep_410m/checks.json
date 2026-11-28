@@ -1,0 +1,88 @@
+{
+  "results/engaging/sweep_410m_s0": {
+    "step": 143000,
+    "bank_matches_fresh_load": {
+      "512": true,
+      "1000": true,
+      "2000": true,
+      "4000": true,
+      "8000": true,
+      "16000": true,
+      "32000": true,
+      "143000": true
+    },
+    "sigma0_identical": true,
+    "seed_rerun_identical": true,
+    "shared_vs_uncached_arc_easy": {
+      "sum": {
+        "max_abs_diff": 0.0015826672315597534,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.52375,
+        "acc_shared": 0.52375
+      },
+      "char": {
+        "max_abs_diff": 0.00015413761138916016,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.46625,
+        "acc_shared": 0.46625
+      }
+    },
+    "shared_vs_uncached_sciq": {
+      "sum": {
+        "max_abs_diff": 0.0019949376583099365,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.82875,
+        "acc_shared": 0.82875
+      },
+      "char": {
+        "max_abs_diff": 0.00033248960971832275,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.74375,
+        "acc_shared": 0.74375
+      }
+    }
+  },
+  "results/engaging/sweep_410m_s50": {
+    "step": 143000,
+    "bank_matches_fresh_load": {
+      "512": true,
+      "1000": true,
+      "2000": true,
+      "4000": true,
+      "8000": true,
+      "16000": true,
+      "32000": true,
+      "143000": true
+    },
+    "sigma0_identical": true,
+    "seed_rerun_identical": true,
+    "shared_vs_uncached_arc_easy": {
+      "sum": {
+        "max_abs_diff": 0.0015826672315597534,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.52375,
+        "acc_shared": 0.52375
+      },
+      "char": {
+        "max_abs_diff": 0.00015413761138916016,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.46625,
+        "acc_shared": 0.46625
+      }
+    },
+    "shared_vs_uncached_sciq": {
+      "sum": {
+        "max_abs_diff": 0.0019949376583099365,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.82875,
+        "acc_shared": 0.82875
+      },
+      "char": {
+        "max_abs_diff": 0.00033248960971832275,
+        "pred_agree": 1.0,
+        "acc_uncached": 0.74375,
+        "acc_shared": 0.74375
+      }
+    }
+  }
+}

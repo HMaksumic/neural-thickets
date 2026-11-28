@@ -1,0 +1,47 @@
+{
+  "model": "EleutherAI/pythia-410m-deduped",
+  "steps": [
+    512,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
+    32000,
+    143000
+  ],
+  "tasks": [
+    "arc_easy",
+    "piqa",
+    "sciq"
+  ],
+  "modes": [
+    "absolute",
+    "relative"
+  ],
+  "sigma_abs": 0.0012049531198217625,
+  "sigma_rel": 0.05000000000000001,
+  "dtype": "float32",
+  "primary_score": "char",
+  "sample_seed": 0,
+  "shared_context_tasks": [
+    "arc_easy",
+    "sciq"
+  ],
+  "perturbed": "weight matrices only (ndim>=2: attn/MLP weights + embed_in + embed_out); no LayerNorm, no biases",
+  "tf32": false,
+  "noise": "CPU fp32 torch.Generator(seed*100003+param_idx)",
+  "datasets": "5.2.0",
+  "device": "cuda",
+  "max_batch_tokens": 32768,
+  "shared_batch_tokens": 8192,
+  "torch": "2.15.0+cu132",
+  "python": "3.11.18",
+  "gpu": "NVIDIA L40S",
+  "transformers": "5.24.1",
+  "parts": [
+    "results/engaging/sweep_410m_s0",
+    "results/engaging/sweep_410m_s50"
+  ],
+  "n_seeds_total": 100
+}

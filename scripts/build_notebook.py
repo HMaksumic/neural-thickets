@@ -213,7 +213,7 @@ fig.tight_layout()
 comp.pivot_table(index=["model", "mode", "step"], columns="task", values=["med_gain_B", "surv0_lift", "corr_AB", "flip_mean_EXPL"]).round(2)
 """)
 
-md("## Why matrices-only: 410m all-parameters pilot (fp16, r = 5%) vs matrices-only sweep (fp32)\nIn the all-parameters pilot, relative σ gave LayerNorm gains and biases about 40–140× the noise they got under absolute σ, and relative σ was far more destructive. With matrices-only, the two modes behave similarly. σ and precision differ between the two runs.")
+md("## Why matrices-only: 410m all-parameters pilot vs matrices-only sweep\nMedian gain on B and flip rate at steps 16000/143000 under both σ modes. Left of the dotted line: all-parameters pilot (fp16, σ_abs = 1.2056e-3 / σ_rel = 0.05, N = 50). Right: matrices-only sweep (fp32, σ_abs = 1.2050e-3 / σ_rel = 0.05, N = 100). Reason recorded for the switch (CLAUDE.md §3): with all parameters, relative σ gave LayerNorm gains and biases about 40–140× the noise they got under absolute σ. The two runs differ in perturbed set, precision and N.")
 code("""
 ap = table("pilot_410m")
 fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))

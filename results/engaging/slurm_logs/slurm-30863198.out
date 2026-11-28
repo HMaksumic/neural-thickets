@@ -1,0 +1,44 @@
+job 30863198 on node4104 at 2026-11-28T15:06:53-05:00
+name, memory.total [MiB]
+NVIDIA L40S, 46068 MiB
+Loading weights:   0%|          | 0/292 [00:00<?, ?it/s]Loading weights: 100%|██████████| 292/292 [00:00<00:00, 6056.61it/s]
+rel-noise factor 41.495; sigma_abs grid ['1.205e-04', '2.410e-04', '4.820e-04', '8.435e-04', '1.205e-03', '1.928e-03', '3.856e-03']
+Using the latest cached version of the dataset since allenai/ai2_arc couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'ARC-Easy' at /home/hamzamak/orcd/scratch/thickets/hf/datasets/allenai___ai2_arc/ARC-Easy/0.0.0/210d026faf9955653af8916fad021475a3f00453 (last modified on Sat Nov 28 11:39:47 2026).
+Using the latest cached version of the dataset since baber/piqa couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'default' at /home/hamzamak/orcd/scratch/thickets/hf/datasets/baber___piqa/default/0.0.0/142f6d7367fd9877f0fb3b5734ea6a545f54cdd1 (last modified on Sat Nov 28 11:39:49 2026).
+Using the latest cached version of the dataset since allenai/sciq couldn't be found on the Hugging Face Hub (offline mode is enabled).
+Found the latest cached dataset configuration 'default' at /home/hamzamak/orcd/scratch/thickets/hf/datasets/allenai___sciq/default/0.0.0/2c94ad3e1aafab77146f384e23536f97a4849815 (last modified on Sat Nov 28 11:39:51 2026).
+base A (char): {'arc_easy': 45.0, 'piqa': 65.0, 'sciq': 74.0}
+seed 10000: noise 0.4s, 7 sigmas in 17.2s
+seed 10001: noise 0.4s, 7 sigmas in 17.5s
+seed 10002: noise 0.5s, 7 sigmas in 17.6s
+seed 10003: noise 0.4s, 7 sigmas in 17.7s
+seed 10004: noise 0.4s, 7 sigmas in 17.7s
+seed 10005: noise 0.4s, 7 sigmas in 17.8s
+seed 10006: noise 0.4s, 7 sigmas in 17.8s
+seed 10007: noise 0.4s, 7 sigmas in 17.9s
+seed 10008: noise 0.4s, 7 sigmas in 18.1s
+seed 10009: noise 0.4s, 7 sigmas in 17.9s
+seed 10010: noise 0.4s, 7 sigmas in 17.8s
+seed 10011: noise 0.4s, 7 sigmas in 17.8s
+seed 10012: noise 0.4s, 7 sigmas in 17.9s
+seed 10013: noise 0.4s, 7 sigmas in 17.9s
+seed 10014: noise 0.4s, 7 sigmas in 17.9s
+seed 10015: noise 0.4s, 7 sigmas in 17.9s
+seed 10016: noise 0.4s, 7 sigmas in 17.8s
+seed 10017: noise 0.4s, 7 sigmas in 17.8s
+seed 10018: noise 0.4s, 7 sigmas in 17.9s
+seed 10019: noise 0.4s, 7 sigmas in 17.8s
+ sigma_abs  med_arc_easy  n_ge_base_arc_easy  n_gt_base_arc_easy  n_seeds_arc_easy  med_piqa  n_ge_base_piqa  n_gt_base_piqa  n_seeds_piqa  med_sciq  n_ge_base_sciq  n_gt_base_sciq  n_seeds_sciq  avg_med  no_task_at_chance  eligible     r
+     0.000         -1.00                   6                   4                20      0.00              16               8            20      0.00              19               8            20   -0.333               True     False 0.005
+     0.000         -1.50                   3                   1                20      0.50              14              12            20      0.50              16              11            20   -0.167               True     False 0.010
+     0.000         -2.00                   1                   1                20      1.00              16              14            20     -0.50               9               6            20   -0.500               True     False 0.020
+     0.001         -3.75                   1                   1                20      0.50              16              13            20     -2.50               2               0            20   -1.917               True      True 0.035
+     0.001         -3.75                   0                   0                20      1.00              16              14            20     -4.00               0               0            20   -2.250               True      True 0.050
+     0.002         -5.50                   0                   0                20     -0.25              10               9            20     -6.25               0               0            20   -4.000               True      True 0.080
+     0.004         -8.75                   0                   0                20     -4.00               0               0            20    -16.00               0               0            20   -9.583               True     False 0.160
+
+CHOSEN sigma_abs = 0.0012049531198217625  sigma_rel = 0.05000000000000001
+wrote results/calibration_410m_matrices
+DONE job=30863198 CHOSEN sigma_abs=0.0012049531198217625 sigma_rel=0.05000000000000001 time=2026-11-28T15:13:00-05:00
