@@ -120,6 +120,7 @@ def main():
     ap.add_argument("--exact-out", action="store_true",
                     help="write to --out as-is (no timestamp subdir); if it already has summary.json, reuse it and exit")
     ap.add_argument("--perturb", default="matrices", choices=PERTURB_SETS)
+    ap.add_argument("--max-extra", type=int, default=MAX_EXTRA, help="max pre-registered extension values")
     ap.add_argument("--dtype", default="float32", choices=["float32"])
     ap.add_argument("--pristine-device", default=None, help="default: cpu on mps (memory-tight), else --device")
     args = ap.parse_args()
@@ -174,7 +175,7 @@ def main():
         df = pd.read_csv(csv); df = df[(df.seed >= 0) & (df.score_type == PRIMARY_SCORE) & (df.split == "A")]
         stats = rule_stats(df, base); stats["r"] = stats.sigma_abs * factor
         chosen = choose(stats)
-        if chosen is not None or len(extra) >= MAX_EXTRA:
+        if chosen is not None or len(extra) >= args.max_extra:
             break
         nxt = next_extra_sigma(stats)
         if nxt is None:
@@ -182,7 +183,7 @@ def main():
         print(f"no eligible sigma; pre-registered extension -> {nxt:.3e}", flush=True)
         extra.append(nxt); run([nxt])
 
-    summary = {"base_A": base, "rel_noise_factor": factor, "extra_sigmas": extra,
+    summary = {"base_A": base, "rel_noise_factor": factor, "extra_sigmas": extra, "max_extra": args.max_extra,
                "chosen_sigma_abs": chosen,
                "chosen_sigma_rel": None if chosen is None else ckpt.sigma_rel_matching(chosen),
                "table": stats.to_dict(orient="records")}
