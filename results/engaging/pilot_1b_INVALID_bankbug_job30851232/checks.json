@@ -1,0 +1,33 @@
+{
+  "step": 143000,
+  "sigma0_identical": true,
+  "seed_rerun_identical": true,
+  "shared_vs_uncached_arc_easy": {
+    "sum": {
+      "max_abs_diff": 7.510185241699219e-05,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.2625,
+      "acc_shared": 0.2625
+    },
+    "char": {
+      "max_abs_diff": 5.912780761896386e-06,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.28125,
+      "acc_shared": 0.28125
+    }
+  },
+  "shared_vs_uncached_sciq": {
+    "sum": {
+      "max_abs_diff": 6.127357482910156e-05,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.34125,
+      "acc_shared": 0.34125
+    },
+    "char": {
+      "max_abs_diff": 7.659196853637695e-06,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.31375,
+      "acc_shared": 0.31375
+    }
+  }
+}

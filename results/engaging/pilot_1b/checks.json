@@ -1,0 +1,37 @@
+{
+  "step": 143000,
+  "bank_matches_fresh_load": {
+    "16000": true,
+    "143000": true
+  },
+  "sigma0_identical": true,
+  "seed_rerun_identical": true,
+  "shared_vs_uncached_arc_easy": {
+    "sum": {
+      "max_abs_diff": 0.00016570091247558594,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.59375,
+      "acc_shared": 0.59375
+    },
+    "char": {
+      "max_abs_diff": 1.254081726065337e-05,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.5475,
+      "acc_shared": 0.5475
+    }
+  },
+  "shared_vs_uncached_sciq": {
+    "sum": {
+      "max_abs_diff": 0.00023651123046875,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.87125,
+      "acc_shared": 0.87125
+    },
+    "char": {
+      "max_abs_diff": 3.941853841138432e-05,
+      "pred_agree": 1.0,
+      "acc_uncached": 0.8425,
+      "acc_shared": 0.8425
+    }
+  }
+}

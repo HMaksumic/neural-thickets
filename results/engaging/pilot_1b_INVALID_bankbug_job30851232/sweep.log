@@ -1,0 +1,11 @@
+[2026-11-28T12:54:58] config: {"model": "EleutherAI/pythia-1b-deduped", "steps": [16000, 143000], "tasks": ["arc_easy", "piqa", "sciq"], "modes": ["absolute", "relative"], "sigma_abs": 0.0035777024393827553, "sigma_rel": 0.16000000000000003, "dtype": "float32", "primary_score": "char", "sample_seed": 0, "shared_context_tasks": ["arc_easy", "sciq"], "perturbed": "weight matrices only (ndim>=2: attn/MLP weights + embed_in + embed_out); no LayerNorm, no biases", "max_batch_tokens": 32768, "shared_batch_tokens": 8192}
+[2026-11-28T12:55:03] loaded step16000 in 4.9s
+[2026-11-28T12:55:04] loaded step143000 in 1.1s
+[2026-11-28T12:55:05] loaded 2 checkpoints + encoded tasks in 7s; 1,011,351,552 perturbed params/ckpt (66 tensors, perturb=matrices)
+[2026-11-28T12:55:05]   step16000: weighted mean relative noise abs=0.1536 rel=0.1600
+[2026-11-28T12:55:05]   step143000: weighted mean relative noise abs=0.1600 rel=0.1600
+[2026-11-28T12:55:22] base step16000 (17.0s): arc_easy 46.0  piqa 65.8  sciq 75.6
+[2026-11-28T12:55:39] base step143000 (16.7s): arc_easy 28.1  piqa 57.5  sciq 31.4
+[2026-11-28T12:57:19] self-checks: {"step": 143000, "sigma0_identical": true, "seed_rerun_identical": true, "shared_vs_uncached_arc_easy": {"sum": {"max_abs_diff": 7.510185241699219e-05, "pred_agree": 1.0, "acc_uncached": 0.2625, "acc_shared": 0.2625}, "char": {"max_abs_diff": 5.912780761896386e-06, "pred_agree": 1.0, "acc_uncached": 0.28125, "acc_shared": 0.28125}}, "shared_vs_uncached_sciq": {"sum": {"max_abs_diff": 6.127357482910156e-05, "pred_agree": 1.0, "acc_uncached": 0.34125, "acc_shared": 0.34125}, "char": {"max_abs_diff": 7.659196853637695e-06, "pred_agree": 1.0, "acc_uncached": 0.31375, "acc_shared": 0.31375}}}
+[2026-11-28T12:57:19] 0 seeds complete, 50 to run
+[2026-11-28T12:58:29] seed 0 done in 70.3s (noise 1.2s) | ETA 57.4 min | A acc: 16000/abs/arc_=38.5 16000/abs/piqa=65.5 16000/abs/sciq=78.5 16000/rel/arc_=37.5 16000/rel/piqa=65.0 16000/rel/sciq=79.0 143000/abs/arc_=27.5 143000/abs/piqa=59.5 143000/abs/sciq=34.0 143000/rel/arc_=29.5 143000/rel/piqa=60.0 143000/rel/sciq=34.0

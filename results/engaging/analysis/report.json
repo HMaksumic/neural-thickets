@@ -1,8 +1,8 @@
 {
-  "pilot_410m": {
+  "pilot_1b": {
     "config": {
-      "sigma_abs": 0.0012055571,
-      "sigma_rel": 0.05,
+      "sigma_abs": 0.0035777024393827553,
+      "sigma_rel": 0.16000000000000003,
       "steps": [
         16000,
         143000
@@ -11,42 +11,17 @@
         "absolute",
         "relative"
       ],
-      "dtype": "float16",
+      "dtype": "float32",
       "gpu": "NVIDIA L40S"
     },
     "n_seeds": 50,
     "timing": {
       "n": 50,
-      "sec_per_seed_mean": 10.325999999999999,
-      "sec_per_seed_median": 10.3,
-      "noise_mean": 0.408,
-      "base_eval_mean": 2.5999999999999996,
-      "load_s": 6.0
-    }
-  },
-  "pilot_410m_r2": {
-    "config": {
-      "sigma_abs": 0.00048222284,
-      "sigma_rel": 0.02,
-      "steps": [
-        16000,
-        143000
-      ],
-      "modes": [
-        "absolute",
-        "relative"
-      ],
-      "dtype": "float16",
-      "gpu": "NVIDIA L40S"
-    },
-    "n_seeds": 50,
-    "timing": {
-      "n": 50,
-      "sec_per_seed_mean": 10.313999999999998,
-      "sec_per_seed_median": 10.3,
-      "noise_mean": 0.414,
-      "base_eval_mean": 2.5,
-      "load_s": 4.0
+      "sec_per_seed_mean": 69.134,
+      "sec_per_seed_median": 69.2,
+      "noise_mean": 0.966,
+      "base_eval_mean": 16.25,
+      "load_s": 5.0
     }
   }
 }
