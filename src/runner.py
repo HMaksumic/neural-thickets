@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 
 from .data import TASKS, load_splits
-from .perturb import CheckpointWeights, include_all, param_specs, perturbed_params
+from .perturb import CheckpointWeights, include_all, param_specs, perturbed_params, set_weights
 from .score import encode, evaluate, load_model
 
 # Tasks scored with the shared-context (KV-cached) path. Chosen from the 410m acceptance timings
@@ -102,25 +102,48 @@ def strict_fp32() -> None:
     torch.set_float32_matmul_precision("highest")
 
 
+class CheckpointBank(dict):
+    """{step: CheckpointWeights of the PERTURBED tensors} plus each checkpoint's FROZEN (non-perturbed)
+    tensors. Always switch checkpoints with `set`: it writes the frozen tensors too. (With a
+    matrices-only perturbation set, writing only the perturbed tensors would leave LayerNorm/bias of
+    whichever checkpoint was loaded first; that bug invalidated job 30851232.)"""
+
+    def __init__(self, params, frozen_params):
+        super().__init__()
+        self.params, self.frozen_params, self.frozen = params, frozen_params, {}
+
+    def set(self, step, noise=None, scales=None) -> None:
+        set_weights(self.frozen_params, self.frozen[step])
+        set_weights(self.params, self[step], noise, scales)
+
+
 def load_bank(model_name: str, steps: list[int], device, dtype, include=include_all, log=print):
-    """Load every checkpoint once. Returns (skeleton model on device, tokenizer, specs, params,
-    {step: CheckpointWeights}). Pristine weights are stored on `device` in `dtype`."""
-    skeleton, tok, specs, bank, fp = None, None, None, {}, None
+    """Load every checkpoint once. Returns (skeleton model on device, tokenizer, perturbed specs,
+    perturbed params, CheckpointBank). Pristine weights (perturbed AND frozen) stored on `device` in `dtype`."""
+    skeleton, tok, specs, frozen_specs, fp, bufs, store = None, None, None, None, None, None, {}
     for step in steps:
         t0 = time.perf_counter()
         m, tk = load_model(model_name, f"step{step}", device="cpu", dtype=torch.float32)
         f = tokenizer_fingerprint(tk)
         if specs is None:
             specs, tok, fp = param_specs(m, include), tk, f
+            frozen_specs = param_specs(m, lambda n, p: not include(n, p))
+            bufs = {n: b.clone() for n, b in m.named_buffers()}
         assert f == fp, f"tokenizer differs at step{step}"
         assert [(s.name, s.shape) for s in param_specs(m, include)] == [(s.name, s.shape) for s in specs], f"param layout differs at step{step}"
-        bank[step] = CheckpointWeights(m, specs, device=device, dtype=dtype)
+        for n, b in m.named_buffers():
+            assert torch.equal(b, bufs[n]), f"buffer {n} differs at step{step}"
+        store[step] = (CheckpointWeights(m, specs, device=device, dtype=dtype),
+                       CheckpointWeights(m, frozen_specs, device=device, dtype=dtype))
         if skeleton is None:
             skeleton = m.to(device=device, dtype=dtype).eval()
         else:
             del m
         log(f"loaded step{step} in {time.perf_counter() - t0:.1f}s")
-    return skeleton, tok, specs, perturbed_params(skeleton, specs), bank
+    bank = CheckpointBank(perturbed_params(skeleton, specs), perturbed_params(skeleton, frozen_specs))
+    for step, (pert, froz) in store.items():
+        bank[step] = pert; bank.frozen[step] = froz
+    return skeleton, tok, specs, bank.params, bank
 
 
 def sync(device) -> None:

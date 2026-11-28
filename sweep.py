@@ -36,7 +36,7 @@ import pandas as pd
 import torch
 
 from src.data import DATASET_SPECS, SAMPLE_SEED, TASKS
-from src.perturb import PERTURB_SETS, SIGMA_MODES, generate_noise, set_weights
+from src.perturb import PERTURB_SETS, SIGMA_MODES, generate_noise
 from src.runner import (SHARED_CONTEXT_TASKS, append_rows, encode_tasks, eval_tasks, load_bank,
                         pred_arrays, result_rows, save_npz_atomic, strict_fp32, sync)
 from src.score import PRIMARY_SCORE, evaluate
@@ -127,7 +127,7 @@ def main():
     for st in args.steps:
         if st in have_base:
             continue
-        set_weights(params, bank[st])
+        bank.set(st)
         t1 = time.perf_counter(); res = evaluate_all(); sync(args.device)
         append_rows(csv, result_rows(args.model, st, "none", 0.0, -1, res, encs))
         base_arrays.update(pred_arrays(f"{st}/none", res))
@@ -154,7 +154,7 @@ def main():
         rows, arrays = [], {}
         for st in args.steps:
             for mode in args.modes:
-                set_weights(params, bank[st], noise, bank[st].scales(mode, sigma[mode]))
+                bank.set(st, noise, bank[st].scales(mode, sigma[mode]))
                 res = evaluate_all()
                 rows += result_rows(args.model, st, mode, sigma[mode], seed, res, encs)
                 arrays.update(pred_arrays(f"{st}/{mode}", res))
@@ -167,7 +167,7 @@ def main():
         prim = [r for r in rows if r["score_type"] == PRIMARY_SCORE and r["split"] == "A"]
         log(f"seed {seed} done in {times[-1]:.1f}s (noise {t_noise:.1f}s) | ETA {eta / 60:.1f} min | A acc: " +
             " ".join(f"{r['step']}/{r['sigma_mode'][:3]}/{r['task'][:4]}={100 * r['acc']:.1f}" for r in prim))
-    set_weights(params, bank[args.steps[-1]])
+    bank.set(args.steps[-1])
     log(f"finished: {len(todo)} seeds, mean {np.mean(times) if times else 0:.1f}s/seed")
 
 
@@ -176,18 +176,30 @@ def self_checks(model, params, bank, specs, encs, args, shared, log, path) -> di
     re-run is identical, shared-context scoring agrees with uncached on SciQ/ARC subsets."""
     st = args.steps[-1]; out = {"step": st}
     sub = encs
-    set_weights(params, bank[st])
+    # every checkpoint, after bank.set(step), must equal a fresh load of that checkpoint (all params)
+    from src.score import load_model
+    out["bank_matches_fresh_load"] = {}
+    for s in args.steps:
+        fresh = dict(load_model(args.model, f"step{s}", device="cpu", dtype=torch.float32)[0].named_parameters())
+        bank.set(s)
+        bad = [n for n, p in model.named_parameters() if not torch.equal(p.detach().cpu(), fresh[n].to(p.dtype))]
+        out["bank_matches_fresh_load"][str(s)] = not bad
+        del fresh
+        if bad:
+            path.write_text(json.dumps(out, indent=2))
+            sys.exit(f"self-check FAILED: step{s} parameters differ from a fresh load: {bad[:5]}")
+    bank.set(st)
     base = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens)
     noise = generate_noise(123456, specs, device=args.device)
-    set_weights(params, bank[st], noise, bank[st].scales("absolute", 0.0))
+    bank.set(st, noise, bank[st].scales("absolute", 0.0))
     zero = eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens)
     out["sigma0_identical"] = all(np.array_equal(base[t]["scores"][k], zero[t]["scores"][k]) for t in base for k in base[t]["scores"])
     runs = []
     for _ in range(2):
-        set_weights(params, bank[st], noise, bank[st].scales("absolute", args.sigma_abs))
+        bank.set(st, noise, bank[st].scales("absolute", args.sigma_abs))
         runs.append(eval_tasks(model, sub, args.max_batch_tokens, shared_tasks=shared, shared_batch_tokens=args.shared_batch_tokens))
     out["seed_rerun_identical"] = all(np.array_equal(runs[0][t]["scores"][k], runs[1][t]["scores"][k]) for t in base for k in base[t]["scores"])
-    set_weights(params, bank[st])
+    bank.set(st)
     for t in shared:
         enc = encs[t][0]
         u = evaluate(model, enc, max_batch_tokens=args.max_batch_tokens, shared_context=False)
