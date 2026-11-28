@@ -67,7 +67,9 @@ def perturbed_params(model: torch.nn.Module, specs: list[ParamSpec]) -> list[tor
 
 def generate_noise(seed: int, specs: list[ParamSpec], device="cpu", n_threads: int | None = None) -> list[torch.Tensor]:
     """fp32 noise for every spec. Each tensor has its own generator, so threading doesn't change values."""
-    n_threads = n_threads or min(16, os.cpu_count() or 1)
+    if n_threads is None:   # respect the CPU allocation (SLURM cgroup), not the whole node
+        n_threads = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+        n_threads = max(1, min(16, n_threads))
     with ThreadPoolExecutor(n_threads) as ex:
         out = list(ex.map(lambda s: make_noise(seed, s.idx, s.shape), specs))
     return out if str(device) == "cpu" else [t.to(device, non_blocking=True) for t in out]

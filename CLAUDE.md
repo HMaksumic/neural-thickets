@@ -69,6 +69,7 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
   - **σ_rel** = r(σ_abs) = σ_abs · Σ_t n_t/RMS_t(143000) / Σ_t n_t, i.e. per-tensor std σ_rel·RMS_t gives the same parameter-count-weighted mean relative noise at step143000 as σ_abs.
   - Report per-σ histograms of (acc_A − base_A) per task and the number of seeds beating base on A (descriptive only, never used for selection beyond the rule above).
   - **Outcome (2026-11-25, `results/calibration/20261125-112633/`, MPS fp32):** base A = 45.0 / 65.0 / 74.0 (ARC-E / PIQA / SciQ). avg of median gains by r: 0.5% −0.33, 1% −0.25, 2% −0.50, 3.5% −1.67 (eligible), 5% −2.00 (eligible). Rule picks the eligible σ closest to −3 → **σ_abs = 1.2056e-3 (r = 5%), σ_rel = 0.05**. No extension was triggered. Note: this is the top of the grid, and per-task medians at r=5% diverge (ARC −3.25, PIQA +1.25, SciQ −4.00).
+- **Pre-declared sensitivity run (written 2026-11-28, before the pilot ran):** the pilot is repeated with identical settings (same checkpoints, modes, seeds 0–49, A+B) at **r = 2%** (σ_abs = 4.8222e-4, σ_rel = 0.02), output `results/pilot_410m_r2`. It is a robustness check of the r = 5% conclusions only. The pre-registered σ (r = 5%) stays the primary condition.
 - Default: perturb all parameters. Log this choice. Optional ablation: exclude LayerNorm and bias parameters.
 
 ### Metrics (per model × checkpoint × task × σ condition)
@@ -90,9 +91,11 @@ Why it's open: the paper shows density rising with *model size* (Qwen2.5 0.5B–
 
 ## 4. Compute plan
 
-- **Sweep:** a rented GPU pod on **Prime Intellect** (Prime Compute → on-demand pod; not their hosted-training product). One 24 GB+ GPU is enough for ≤1B in fp16. Disk 50–100 GB.
+- **Platform (since 2026-11-28): MIT ORCD Engaging, SLURM.** SSH alias `engaging` (ControlMaster; always use `ssh -o BatchMode=yes`; if it ever asks for a password or Duo, stop and tell the student).
+- Partition `mit_normal_gpu`: 6 h max wall time; QoS limit 2 GPUs / 32 CPUs / 515 GB per user. GPU types: L40S (48 GB, ~50 nodes), H200 (141 GB), B200, one H100 node. No node features to OR GPU types, so jobs request `--gres=gpu:l40s:1`. Compute nodes have internet, but jobs run with `HF_HUB_OFFLINE=1` from a cache prefetched on the login node.
+- **Storage:** everything under `/home/$USER/orcd/scratch/thickets` (code, `env/` conda env with python 3.11 + `requirements.txt`, `hf/` = `HF_HOME`, `results/`). The personal pool is not provisioned; scratch quota is 1 TB and **not backed up**, so results are always pulled to the Mac (`results/engaging/`). Home (200 GB) is not used for caches.
+- Workflow: `bash slurm/sync.sh push` (code) → `sbatch slurm/<job>.sbatch` on Engaging → job writes `results/markers/<name>_<jobid>.DONE|FAILED` → `bash slurm/sync.sh pull`. One-time env: `bash slurm/setup_env.sh` on the login node. `sweep.py` appends results after every seed and resumes at seed granularity, so a timed-out job is simply resubmitted.
 - Rough budget: 2–4 GPU-hours for the full sweep. **Ask before starting any run expected to take more than ~30 minutes or that changes the planned grid.**
-- Credits are charged per minute, and **pod storage is wiped on termination**. Run inside `tmux`. Append results to CSV after every (checkpoint, σ condition). Copy `results/` off the pod (scp, or push to a git/HF repo) before terminating.
 - **Analysis and submission:** a Colab notebook (`analysis.ipynb`) that loads the CSVs and makes every figure. It must run on CPU with no GPU, so staff can rerun it.
 - Tinker isn't suitable (LoRA-only API, no direct weight access, no Pythia checkpoints).
 
