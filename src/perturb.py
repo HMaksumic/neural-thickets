@@ -49,6 +49,24 @@ def include_all(name: str, p: torch.nn.Parameter) -> bool:
     return True
 
 
+def include_matrices(name: str, p: torch.nn.Parameter) -> bool:
+    """Weight matrices only: every >=2-D parameter (attention/MLP weights, embed_in, embed_out/lm_head).
+    Excludes LayerNorm gains and ALL biases (1-D). Deviation from the paper (which perturbs everything),
+    decided 2026-11-28: in relative mode, LayerNorm gains/biases (RMS up to ~3.5/7.8) received 40-140x
+    the noise they get in absolute mode and dominated the damage. See CLAUDE.md §3."""
+    if p.ndim < 2:
+        return False
+    assert "norm" not in name.lower(), f"unexpected >=2-D norm parameter {name}"
+    return True
+
+
+# name -> (filter, description recorded in configs)
+PERTURB_SETS = {
+    "matrices": (include_matrices, "weight matrices only (ndim>=2: attn/MLP weights + embed_in + embed_out); no LayerNorm, no biases"),
+    "all": (include_all, "all parameters"),
+}
+
+
 @dataclass(frozen=True)
 class ParamSpec:
     idx: int          # position in the full model.named_parameters() list (noise seed component)

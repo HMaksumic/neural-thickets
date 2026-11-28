@@ -7,6 +7,7 @@ Definitions follow CLAUDE.md §3. Accuracies in %, gains in points. Primary scor
 Mini-RandOpt reference ("random-K"): majority vote of K seeds drawn at random, ignoring split A,
 averaged over 2000 draws. Same voting, no selection, so the gap to top-K isolates the value of
 selecting on A.
+Prediction flip rate vs base (flip_*_EXPL) is EXPLORATORY, not pre-registered.
 """
 from __future__ import annotations
 
@@ -81,6 +82,10 @@ def per_condition(df, preds, base_npz, gold, score):
                 r[f"randopt_K{k}_se"] = 100 * dlt.std(ddof=1) / np.sqrt(len(dlt))
                 rk = [ (M.majority_vote(pB[j], sB[j]) == gB).mean() for j in (rng.choice(len(seeds), k, replace=False) for _ in range(2000)) ]
                 r[f"randomK{k}"] = 100 * (np.mean(rk) - base_correct.mean())
+            # EXPLORATORY (not pre-registered): prediction flip rate vs base, all 800 items
+            bp_all = base_npz[f"{step}/none/{t}/pred_{score}"]
+            flips = [100 * M.flip_rate(preds[s][f"{step}/{mode}/{t}/pred_{score}"], bp_all) for s in seeds]
+            r["flip_mean_EXPL"] = float(np.mean(flips)); r["flip_median_EXPL"] = float(np.median(flips))
             fl = M.resplit_floor(base_npz[f"{step}/none/{t}/pred_{score}"] == gold[t], n_a=N_SPLIT_A, n_resplits=2000)
             r["resplit_sd_A"] = fl["sd_A_pts"]; r["resplit_sd_B"] = fl["sd_B_pts"]
             rows.append(r)
@@ -172,7 +177,7 @@ def main():
             cols = ["step", "mode", "task", "base_A", "base_B", "med_gain_A", "delta0", "delta0_strict", "tie_rate",
                     "delta1", "delta2", "surv0_n", "surv0", "surv0_marg", "surv0_lift", "surv0s_n", "surv0s", "surv0s_lift",
                     "corr_AB", "corr_lo", "corr_hi", "randopt_K1", "randopt_K5", "randopt_K10", "randopt_K10_se",
-                    "randomK5", "randomK10", "se_A", "resplit_sd_A", "se_B"]
+                    "randomK5", "randomK10", "flip_mean_EXPL", "se_A", "resplit_sd_A", "se_B"]
             print(tab[cols].round(3).to_string(index=False))
             print(disc.round(3).to_string(index=False))
     (out / "report.json").write_text(json.dumps(report, indent=2, default=float))

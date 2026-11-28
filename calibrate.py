@@ -21,8 +21,8 @@ import torch
 
 from src.data import CHANCE, DATASET_SPECS, SAMPLE_SEED, TASKS
 from src.metrics import binomial_se
-from src.perturb import CheckpointWeights, generate_noise, param_specs, perturbed_params, set_weights
-from src.runner import SHARED_CONTEXT_TASKS, append_rows, encode_tasks, eval_tasks, result_rows, sync
+from src.perturb import PERTURB_SETS, CheckpointWeights, generate_noise, param_specs, perturbed_params, set_weights
+from src.runner import SHARED_CONTEXT_TASKS, append_rows, encode_tasks, eval_tasks, result_rows, strict_fp32, sync
 from src.score import PRIMARY_SCORE, load_model
 
 SIGMA_ABS_CAP = 0.005      # paper's density sigma; upper limit for the pre-registered extension
@@ -117,18 +117,32 @@ def main():
     ap.add_argument("--max-batch-tokens", type=int, default=8192)
     ap.add_argument("--shared-batch-tokens", type=int, default=2048)
     ap.add_argument("--out", default="results/calibration")
+    ap.add_argument("--exact-out", action="store_true",
+                    help="write to --out as-is (no timestamp subdir); if it already has summary.json, reuse it and exit")
+    ap.add_argument("--perturb", default="matrices", choices=PERTURB_SETS)
+    ap.add_argument("--dtype", default="float32", choices=["float32"])
+    ap.add_argument("--pristine-device", default=None, help="default: cpu on mps (memory-tight), else --device")
     args = ap.parse_args()
 
-    out = Path(args.out) / datetime.now().strftime("%Y%m%d-%H%M%S"); out.mkdir(parents=True, exist_ok=False)
+    out = Path(args.out) if args.exact_out else Path(args.out) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    if args.exact_out and (out / "summary.json").exists():
+        s = json.loads((out / "summary.json").read_text())
+        print(f"calibration already done in {out}: CHOSEN sigma_abs = {s['chosen_sigma_abs']}  sigma_rel = {s['chosen_sigma_rel']}")
+        return
+    if args.exact_out and out.exists():          # incomplete previous attempt: start clean, keep the old one
+        out.rename(out.with_name(out.name + "_incomplete_" + datetime.now().strftime("%Y%m%d-%H%M%S")))
+    out.mkdir(parents=True, exist_ok=False)
+    strict_fp32()
+    pdev = args.pristine_device or ("cpu" if args.device == "mps" else args.device)
     csv = out / "runs.csv"
     model, tok = load_model(args.model, f"step{args.step}", device=args.device)
-    specs = param_specs(model); params = perturbed_params(model, specs)
-    ckpt = CheckpointWeights(model, specs, device="cpu")   # pristine kept in CPU RAM (frees MPS memory)
+    specs = param_specs(model, PERTURB_SETS[args.perturb][0]); params = perturbed_params(model, specs)
+    ckpt = CheckpointWeights(model, specs, device=pdev)
     factor = ckpt.mean_relative_noise("absolute", 1.0)          # sum n_t/RMS_t / sum n_t
     grid = [r / factor for r in args.rel_grid]
     seeds = list(range(args.seed_start, args.seed_start + args.n_seeds))
     cfg = dict(vars(args), primary_score=PRIMARY_SCORE, split="A only", sigma_mode="absolute",
-               rel_noise_factor=factor, sigma_abs_grid=grid, seeds=seeds, perturbed="all parameters",
+               rel_noise_factor=factor, sigma_abs_grid=grid, seeds=seeds, perturbed=PERTURB_SETS[args.perturb][1], tf32=False,
                n_perturbed=sum(ckpt.numel), shared_context_tasks=SHARED_CONTEXT_TASKS,
                sample_seed=SAMPLE_SEED, datasets=DATASET_SPECS, torch=torch.__version__, dtype=str(model.dtype))
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
@@ -143,7 +157,7 @@ def main():
     def run(sigmas):
         for seed in seeds:
             t0 = time.perf_counter()
-            noise = generate_noise(seed, specs, device="cpu")
+            noise = generate_noise(seed, specs, device=pdev)
             tn = time.perf_counter() - t0
             rows = []
             for s in sigmas:

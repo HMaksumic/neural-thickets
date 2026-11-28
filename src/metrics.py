@@ -105,6 +105,16 @@ def randopt_eval(acc_A, preds_B, scores_B, gold_B, k: int) -> dict:
     return {"k": k, "seeds": idx.tolist(), "acc_B": float(np.mean(voted == np.asarray(gold_B)))}
 
 
+# ---------------------------------------------------------------- EXPLORATORY (not pre-registered)
+def flip_rate(pred, base_pred) -> float:
+    """EXPLORATORY (added 2026-11-28, not pre-registered): fraction of items whose predicted choice
+    differs from the base model's prediction, regardless of correctness. Measures how much a
+    perturbation changes behaviour; also used for the fp16/fp32 precision floor."""
+    pred, base_pred = np.asarray(pred), np.asarray(base_pred)
+    assert pred.shape == base_pred.shape
+    return float(np.mean(pred != base_pred))
+
+
 # ---------------------------------------------------------------- noise floors
 def binomial_se(p: float, n: int) -> float:
     return float(np.sqrt(p * (1 - p) / n))

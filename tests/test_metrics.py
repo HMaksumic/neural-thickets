@@ -131,3 +131,8 @@ def test_resplit_floor_matches_hypergeometric():
     # SD of a 200-subset mean without replacement: sqrt(p(1-p)/n * (N-n)/(N-1))
     expected = 100 * np.sqrt(0.25 / 200 * 600 / 799)
     assert f["sd_A_pts"] == pytest.approx(expected, rel=0.05)
+
+
+def test_flip_rate():
+    assert M.flip_rate([0, 1, 2, 3], [0, 1, 2, 3]) == 0.0
+    assert M.flip_rate([0, 1, 2, 3], [0, 2, 2, 0]) == 0.5

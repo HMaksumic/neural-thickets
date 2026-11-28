@@ -36,9 +36,9 @@ import pandas as pd
 import torch
 
 from src.data import DATASET_SPECS, SAMPLE_SEED, TASKS
-from src.perturb import SIGMA_MODES, generate_noise, set_weights
+from src.perturb import PERTURB_SETS, SIGMA_MODES, generate_noise, set_weights
 from src.runner import (SHARED_CONTEXT_TASKS, append_rows, encode_tasks, eval_tasks, load_bank,
-                        pred_arrays, result_rows, save_npz_atomic, sync)
+                        pred_arrays, result_rows, save_npz_atomic, strict_fp32, sync)
 from src.score import PRIMARY_SCORE, evaluate
 
 DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32}
@@ -59,7 +59,8 @@ def parse():
     ap.add_argument("--seed-start", type=int, default=0)
     ap.add_argument("--n-seeds", type=int, required=True)
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--dtype", default="float16", choices=DTYPES)
+    ap.add_argument("--dtype", default="float32", choices=DTYPES)
+    ap.add_argument("--perturb", default="matrices", choices=PERTURB_SETS)
     ap.add_argument("--max-batch-tokens", type=int, default=32768)
     ap.add_argument("--shared-batch-tokens", type=int, default=8192)
     ap.add_argument("--out", required=True)
@@ -81,7 +82,7 @@ def main():
                sigma_abs=args.sigma_abs, sigma_rel=args.sigma_rel, dtype=args.dtype,
                primary_score=PRIMARY_SCORE, sample_seed=SAMPLE_SEED,
                shared_context_tasks=[t for t in SHARED_CONTEXT_TASKS if t in args.tasks],
-               perturbed="all parameters", noise="CPU fp32 torch.Generator(seed*100003+param_idx)",
+               perturbed=PERTURB_SETS[args.perturb][1], tf32=False, noise="CPU fp32 torch.Generator(seed*100003+param_idx)",
                datasets=DATASET_SPECS, device=args.device, max_batch_tokens=args.max_batch_tokens,
                shared_batch_tokens=args.shared_batch_tokens,
                torch=torch.__version__, python=platform.python_version(),
@@ -101,11 +102,13 @@ def main():
 
     # ---------------------------------------------------------------- load
     t0 = time.perf_counter()
-    model, tok, specs, params, bank = load_bank(args.model, args.steps, args.device, DTYPES[args.dtype], log=log)
+    strict_fp32()
+    model, tok, specs, params, bank = load_bank(args.model, args.steps, args.device, DTYPES[args.dtype],
+                                                include=PERTURB_SETS[args.perturb][0], log=log)
     encs = encode_tasks(tok, tasks=args.tasks)
     shared = cfg["shared_context_tasks"]
     log(f"loaded {len(bank)} checkpoints + encoded tasks in {time.perf_counter() - t0:.0f}s; "
-        f"{sum(bank[args.steps[0]].numel):,} perturbed params/ckpt")
+        f"{sum(bank[args.steps[0]].numel):,} perturbed params/ckpt ({len(specs)} tensors, perturb={args.perturb})")
     for st in args.steps:
         log(f"  step{st}: weighted mean relative noise abs={bank[st].mean_relative_noise('absolute', args.sigma_abs):.4f} "
             f"rel={bank[st].mean_relative_noise('relative', args.sigma_rel):.4f}")

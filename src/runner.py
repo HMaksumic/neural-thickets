@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 
 from .data import TASKS, load_splits
-from .perturb import CheckpointWeights, param_specs, perturbed_params
+from .perturb import CheckpointWeights, include_all, param_specs, perturbed_params
 from .score import encode, evaluate, load_model
 
 # Tasks scored with the shared-context (KV-cached) path. Chosen from the 410m acceptance timings
@@ -95,7 +95,14 @@ def tokenizer_fingerprint(tok) -> str:
     return hashlib.sha256(repr(v).encode()).hexdigest()[:16]
 
 
-def load_bank(model_name: str, steps: list[int], device, dtype, log=print):
+def strict_fp32() -> None:
+    """fp32 means fp32: no TF32 in CUDA matmuls/convs."""
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.set_float32_matmul_precision("highest")
+
+
+def load_bank(model_name: str, steps: list[int], device, dtype, include=include_all, log=print):
     """Load every checkpoint once. Returns (skeleton model on device, tokenizer, specs, params,
     {step: CheckpointWeights}). Pristine weights are stored on `device` in `dtype`."""
     skeleton, tok, specs, bank, fp = None, None, None, {}, None
@@ -104,9 +111,9 @@ def load_bank(model_name: str, steps: list[int], device, dtype, log=print):
         m, tk = load_model(model_name, f"step{step}", device="cpu", dtype=torch.float32)
         f = tokenizer_fingerprint(tk)
         if specs is None:
-            specs, tok, fp = param_specs(m), tk, f
+            specs, tok, fp = param_specs(m, include), tk, f
         assert f == fp, f"tokenizer differs at step{step}"
-        assert [(s.name, s.shape) for s in param_specs(m)] == [(s.name, s.shape) for s in specs], f"param layout differs at step{step}"
+        assert [(s.name, s.shape) for s in param_specs(m, include)] == [(s.name, s.shape) for s in specs], f"param layout differs at step{step}"
         bank[step] = CheckpointWeights(m, specs, device=device, dtype=dtype)
         if skeleton is None:
             skeleton = m.to(device=device, dtype=dtype).eval()
